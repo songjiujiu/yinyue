@@ -1,0 +1,24 @@
+{
+  "name": "wav-remotion-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "remotion studio src/index.tsx",
+    "render": "remotion render src/index.tsx MusicVisualizer out/music-visualizer.mp4",
+    "render:wav": "node scripts/render-wav.mjs",
+    "sample:wav": "node scripts/make-sample-wav.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "latest",
+    "@remotion/media-utils": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "remotion": "latest"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest"
+  }
+}
