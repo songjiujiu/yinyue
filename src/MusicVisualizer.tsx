@@ -1,6 +1,7 @@
 import {
   AbsoluteFill,
   Audio,
+  Img,
   interpolate,
   spring,
   staticFile,
@@ -20,13 +21,14 @@ export type MusicVisualizerProps = {
   title?: string;
   artist?: string;
   lyrics?: LyricLine[];
+  coverSrc?: string;
   accentColor?: string;
   secondaryColor?: string;
   backgroundColor?: string;
 };
 
-const sampleCount = 64;
-const ringCount = 64;
+const sampleCount = 32;
+const ringCount = 32;
 
 const clamp = (value: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, value));
@@ -51,6 +53,7 @@ export const MusicVisualizer = ({
   title = 'WAV Visualizer',
   artist = '',
   lyrics = [],
+  coverSrc,
   accentColor = '#12d6c8',
   secondaryColor = '#ffb84c',
   backgroundColor = '#101318',
@@ -94,9 +97,22 @@ export const MusicVisualizer = ({
   });
 
   const centerX = width / 2;
-  const centerY = height * 0.43;
-  const coreSize = interpolate(clamp(bass, 0, 0.85), [0, 0.85], [250, 365]);
-  const orbOpacity = interpolate(clamp(energy, 0, 0.6), [0, 0.6], [0.32, 0.68]);
+  const coverSize = Math.min(width * 0.9, height * 0.52);
+  const coverTop = height * 0.045;
+  const coverLeft = (width - coverSize) / 2;
+  const centerY = coverTop + coverSize / 2;
+  const titleTop = coverTop + coverSize + height * 0.025;
+  const lyricsTop = titleTop + height * 0.14;
+  const coverUrl = coverSrc ? staticFile(coverSrc) : null;
+  const coreSize = interpolate(
+    clamp(bass, 0, 0.85),
+    [0, 0.85],
+    [coverSize * 0.38, coverSize * 0.55]
+  );
+  const orbOpacity = interpolate(clamp(energy, 0, 0.6), [0, 0.6], [0.18, 0.45]);
+  const coverPulse = 1 + bass * 0.018 + pulse * 0.004;
+  const slowDrift = Math.sin(frame / 55) * 10;
+  const scanOffset = frame % 72;
   const lyricIndex = getCurrentLyricIndex(lyrics, currentTime);
   const currentLyric = lyricIndex >= 0 ? lyrics[lyricIndex] : null;
   const nextLyric = lyricIndex >= 0 ? lyrics[lyricIndex + 1] : lyrics[0];
@@ -129,22 +145,66 @@ export const MusicVisualizer = ({
     >
       <Audio src={audioUrl} />
 
+      {coverUrl ? (
+        <Img
+          src={coverUrl}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width,
+            height,
+            objectFit: 'cover',
+            opacity: 0.28,
+            transform: `scale(${1.34 + bass * 0.02}) translateY(${slowDrift}px)`,
+          }}
+        />
+      ) : null}
+
       <AbsoluteFill
         style={{
           background:
-            `radial-gradient(circle at 50% 50%, ${accentColor}33 0%, transparent 28%), ` +
-            `linear-gradient(135deg, ${backgroundColor} 0%, #16191f 45%, #251b17 100%)`,
+            `radial-gradient(circle at 50% 34%, ${accentColor}55 0%, transparent 23%), ` +
+            `radial-gradient(circle at 88% 12%, ${secondaryColor}38 0%, transparent 26%), ` +
+            `linear-gradient(180deg, rgba(3,3,5,0.58) 0%, rgba(8,6,12,0.3) 38%, ${backgroundColor} 86%)`,
         }}
       />
 
       <AbsoluteFill
         style={{
           backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.055) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          opacity: 0.25,
+            'linear-gradient(rgba(255,255,255,0.075) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)',
+          backgroundSize: '54px 54px',
+          opacity: 0.18,
+          transform: `translateY(${scanOffset}px)`,
         }}
       />
+
+      <AbsoluteFill
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(180deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 9px)',
+          mixBlendMode: 'screen',
+          opacity: 0.18,
+        }}
+      />
+
+      {coverUrl ? (
+        <Img
+          src={coverUrl}
+          style={{
+            position: 'absolute',
+            left: coverLeft,
+            top: coverTop,
+            width: coverSize,
+            height: coverSize,
+            objectFit: 'cover',
+            borderRadius: 14,
+            boxShadow: `0 0 ${22 + bass * 36}px ${accentColor}55, 0 24px 72px rgba(0,0,0,0.84)`,
+            outline: '2px solid rgba(255,255,255,0.16)',
+            transform: `scale(${coverPulse}) rotate(${Math.sin(frame / 100) * 0.22}deg)`,
+          }}
+        />
+      ) : null}
 
       <div
         style={{
@@ -154,11 +214,11 @@ export const MusicVisualizer = ({
           width: coreSize,
           height: coreSize,
           borderRadius: '50%',
-          background:
-            `radial-gradient(circle, ${accentColor} 0%, ${accentColor}66 28%, transparent 68%)`,
-          filter: 'blur(8px)',
+          background: `radial-gradient(circle, ${accentColor}aa 0%, ${accentColor}55 31%, transparent 70%)`,
+          filter: 'blur(14px)',
           opacity: orbOpacity,
           transform: `scale(${0.92 + pulse * 0.08 + bass * 0.28})`,
+          mixBlendMode: 'screen',
         }}
       />
 
@@ -184,13 +244,34 @@ export const MusicVisualizer = ({
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <filter id="hard-glow">
+            <feGaussianBlur stdDeviation="13" result="coloredBlur" />
+            <feMerge>
+              <feMergeNode in="coloredBlur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
+
+        {[0, 1, 2].map((ring) => (
+          <circle
+            key={ring}
+            cx={centerX}
+            cy={centerY}
+          r={255 + ring * 92 + bass * 60 + ((frame * (ring + 1)) % 80) * 0.35}
+            fill="transparent"
+            stroke={ring % 2 === 0 ? accentColor : secondaryColor}
+            strokeWidth={1.5 + ring}
+            opacity={0.15 + bass * 0.24}
+            strokeDasharray={`${18 + ring * 7} ${20 + ring * 11}`}
+          />
+        ))}
 
         {ringSpectrum.map((value, index) => {
           const angle = (index / ringSpectrum.length) * Math.PI * 2 - Math.PI / 2;
-          const baseRadius = 205;
-          const spike = interpolate(clamp(value, 0, 1), [0, 1], [16, 145]);
-          const inner = baseRadius + bass * 48;
+          const baseRadius = coverSize * 0.36;
+          const spike = interpolate(clamp(value, 0, 1), [0, 1], [18, coverSize * 0.18]);
+          const inner = baseRadius + bass * 42;
           const outer = inner + spike;
           const x1 = centerX + Math.cos(angle) * inner;
           const y1 = centerY + Math.sin(angle) * inner;
@@ -209,7 +290,6 @@ export const MusicVisualizer = ({
               strokeWidth={5}
               strokeLinecap="round"
               opacity={opacity}
-              filter="url(#glow)"
             />
           );
         })}
@@ -217,41 +297,44 @@ export const MusicVisualizer = ({
         <circle
           cx={centerX}
           cy={centerY}
-          r={190 + bass * 36}
+          r={coverSize * 0.32 + bass * 48}
           fill="transparent"
-          stroke="rgba(255,255,255,0.42)"
-          strokeWidth={1.5}
+          stroke="rgba(255,255,255,0.34)"
+          strokeWidth={2}
+          strokeDasharray="10 18"
         />
       </svg>
 
       <div
         style={{
           position: 'absolute',
-          left: 72,
-          right: 72,
-          top: 88,
+          left: width * 0.055,
+          right: width * 0.055,
+          top: titleTop,
           textAlign: 'center',
         }}
       >
         <div>
           <div
             style={{
-              fontSize: 28,
+              fontSize: Math.max(17, width * 0.022),
               lineHeight: 1,
-              color: 'rgba(255,255,255,0.68)',
+              color: 'rgba(255,255,255,0.62)',
               textTransform: 'uppercase',
               letterSpacing: 0,
-              marginBottom: 18,
+              marginBottom: 12,
             }}
           >
             Now playing
           </div>
           <div
             style={{
-              fontSize: 76,
+              fontSize: Math.max(42, width * 0.064),
               lineHeight: 1.02,
               fontWeight: 750,
               textWrap: 'balance',
+              color: '#fff7e8',
+              textShadow: `0 0 28px ${accentColor}99, 4px 0 ${secondaryColor}55, -4px 0 ${accentColor}55`,
             }}
           >
             {title}
@@ -259,8 +342,8 @@ export const MusicVisualizer = ({
           {artist ? (
             <div
               style={{
-                marginTop: 18,
-                fontSize: 34,
+                marginTop: 14,
+                fontSize: Math.max(22, width * 0.03),
                 lineHeight: 1.25,
                 color: 'rgba(255,255,255,0.74)',
               }}
@@ -275,10 +358,10 @@ export const MusicVisualizer = ({
         <div
           style={{
             position: 'absolute',
-            left: 78,
-            right: 78,
-            top: 1180,
-            height: 270,
+            left: width * 0.07,
+            right: width * 0.07,
+            top: lyricsTop,
+            height: height * 0.16,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -292,9 +375,9 @@ export const MusicVisualizer = ({
             <div
               style={{
                 maxWidth: '100%',
-                fontSize: 34,
+                fontSize: Math.max(21, width * 0.029),
                 lineHeight: 1.32,
-                color: 'rgba(255,255,255,0.38)',
+                color: 'rgba(255,255,255,0.34)',
               }}
             >
               {previousLyric.text}
@@ -304,12 +387,16 @@ export const MusicVisualizer = ({
           <div
             style={{
               maxWidth: '100%',
-              fontSize: 58,
+              fontSize:
+                currentLyric && currentLyric.text.length > 16
+                  ? Math.max(30, width * 0.047)
+                  : Math.max(36, width * 0.055),
               lineHeight: 1.22,
               fontWeight: 760,
               color: '#fff8db',
               opacity: lyricFade,
               transform: `translateY(${interpolate(lyricFade, [0, 1], [14, 0])}px)`,
+              textShadow: `0 0 18px ${secondaryColor}aa, 0 0 42px ${accentColor}77, 0 8px 26px rgba(0,0,0,0.88)`,
             }}
           >
             {currentLyric?.text ?? ''}
@@ -319,7 +406,7 @@ export const MusicVisualizer = ({
             <div
               style={{
                 maxWidth: '100%',
-                fontSize: 34,
+                fontSize: Math.max(21, width * 0.029),
                 lineHeight: 1.32,
                 color: 'rgba(255,255,255,0.46)',
               }}
@@ -333,10 +420,10 @@ export const MusicVisualizer = ({
       <div
         style={{
           position: 'absolute',
-          left: 60,
-          right: 60,
-          bottom: 112,
-          height: 260,
+          left: width * 0.055,
+          right: width * 0.055,
+          bottom: height * 0.055,
+          height: height * 0.13,
           display: 'flex',
           alignItems: 'flex-end',
           gap: 6,
@@ -345,7 +432,7 @@ export const MusicVisualizer = ({
         {spectrum.map((value, index) => {
           const mirrored = spectrum[Math.abs(sampleCount - 1 - index)] ?? value;
           const combined = (value + mirrored) / 2;
-          const heightPx = interpolate(clamp(combined, 0, 1), [0, 1], [22, 252]);
+          const heightPx = interpolate(clamp(combined, 0, 1), [0, 1], [14, height * 0.125]);
           const opacity = interpolate(clamp(combined, 0, 0.75), [0, 0.75], [0.3, 1]);
 
           return (

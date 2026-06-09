@@ -6,12 +6,12 @@ const args = process.argv.slice(2);
 
 const usage = `
 Usage:
-  npm run render:wav -- ./song.wav [out/video.mp4] [title] [artist] [lyrics.lrc]
+  npm run render:wav -- ./song.wav [out/video.mp4] [title] [artist] [lyrics.txt] [cover.png]
 
 Examples:
   npm run render:wav -- ./my-track.wav
   npm run render:wav -- ./my-track.wav out/my-track.mp4 "My Track" "Artist Name"
-  npm run render:wav -- ./my-track.wav out/my-track.mp4 "My Track" "Artist Name" ./lyrics.lrc
+  npm run render:wav -- ./my-track.wav out/my-track.mp4 "My Track" "Artist Name" ./lyrics.lrc ./cover.png
 `;
 
 const input = args[0];
@@ -43,6 +43,53 @@ const output = args[1] ?? `out/${basename(inputPath, extname(inputPath))}-visual
 const title = args[2] ?? basename(inputPath, extname(inputPath));
 const artist = args[3] ?? '';
 const lyricsPath = args[4] ? resolve(args[4]) : null;
+const coverPath = args[5] ? resolve(args[5]) : null;
+
+const getWavDurationSeconds = (filePath) => {
+  const file = readFileSync(filePath);
+
+  if (file.toString('ascii', 0, 4) !== 'RIFF' || file.toString('ascii', 8, 12) !== 'WAVE') {
+    return null;
+  }
+
+  let byteRate = null;
+  let dataSize = null;
+  let offset = 12;
+
+  while (offset + 8 <= file.length) {
+    const chunkId = file.toString('ascii', offset, offset + 4);
+    const chunkSize = file.readUInt32LE(offset + 4);
+    const chunkStart = offset + 8;
+
+    if (chunkId === 'fmt ' && chunkStart + 12 <= file.length) {
+      byteRate = file.readUInt32LE(chunkStart + 8);
+    }
+
+    if (chunkId === 'data') {
+      dataSize = chunkSize;
+      break;
+    }
+
+    offset = chunkStart + chunkSize + (chunkSize % 2);
+  }
+
+  if (!byteRate || !dataSize) {
+    return null;
+  }
+
+  return dataSize / byteRate;
+};
+
+const formatLrcTimestamp = (seconds) => {
+  const clamped = Math.max(0, seconds);
+  const minutes = Math.floor(clamped / 60);
+  const wholeSeconds = Math.floor(clamped % 60);
+  const hundredths = Math.floor((clamped - Math.floor(clamped)) * 100);
+
+  return `${String(minutes).padStart(2, '0')}:${String(wholeSeconds).padStart(2, '0')}.${String(
+    hundredths
+  ).padStart(2, '0')}`;
+};
 
 const parseLrcTimestamp = (timestamp) => {
   const match = timestamp.match(/^(\d+):(\d{2})(?:\.(\d{1,3}))?$/);
@@ -58,7 +105,7 @@ const parseLrcTimestamp = (timestamp) => {
   return minutes * 60 + seconds + fraction / 1000;
 };
 
-const parseLyricsFile = (filePath) => {
+const parseLyricsFile = (filePath, durationSeconds) => {
   if (!filePath) {
     return [];
   }
@@ -84,7 +131,7 @@ const parseLyricsFile = (filePath) => {
       .sort((a, b) => a.start - b.start);
   }
 
-  if (extension === '.lrc') {
+  if (extension === '.lrc' || /\[\d+:\d{2}(?:\.\d{1,3})?\]/.test(raw)) {
     const timedLines = [];
 
     for (const rawLine of raw.split(/\r?\n/)) {
@@ -107,17 +154,49 @@ const parseLyricsFile = (filePath) => {
     return timedLines.sort((a, b) => a.start - b.start);
   }
 
-  return raw
+  const plainLines = raw
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((text, index) => ({
-      start: index * 4,
-      text,
-    }));
+    .filter((line) => !/^\[[^\]]+\]$/.test(line));
+
+  const startOffset = 7;
+  const endPadding = 10;
+  const usableDuration = Math.max(plainLines.length * 2.2, (durationSeconds ?? 0) - startOffset - endPadding);
+  const step = plainLines.length > 0 ? usableDuration / plainLines.length : 4;
+
+  return plainLines.map((text, index) => ({
+    start: startOffset + index * step,
+    end: startOffset + (index + 1) * step,
+    text,
+  }));
 };
 
-const lyrics = parseLyricsFile(lyricsPath);
+const durationSeconds = getWavDurationSeconds(inputPath);
+const lyrics = parseLyricsFile(lyricsPath, durationSeconds);
+let coverSrc = '';
+
+if (lyrics.length > 0) {
+  const generatedLrcPath = resolve('out', 'generated-lyrics.lrc');
+  writeFileSync(
+    generatedLrcPath,
+    lyrics.map((line) => `[${formatLrcTimestamp(line.start)}]${line.text}`).join('\n'),
+    'utf8'
+  );
+}
+
+if (coverPath) {
+  if (!existsSync(coverPath)) {
+    console.error(`Cover image not found: ${coverPath}`);
+    process.exit(1);
+  }
+
+  const coverExt = extname(coverPath).toLowerCase() || '.png';
+  const publicCoverName = `cover${coverExt}`;
+  const publicCoverPath = resolve('public', publicCoverName);
+  copyFileSync(coverPath, publicCoverPath);
+  coverSrc = publicCoverName;
+}
 
 const propsPath = resolve('out', 'visualizer-props.json');
 writeFileSync(
@@ -128,9 +207,10 @@ writeFileSync(
       title,
       artist,
       lyrics,
-      accentColor: '#12d6c8',
-      secondaryColor: '#ffb84c',
-      backgroundColor: '#101318',
+      coverSrc,
+      accentColor: '#b85cff',
+      secondaryColor: '#dfe6b1',
+      backgroundColor: '#050307',
     },
     null,
     2

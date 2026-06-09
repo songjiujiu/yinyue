@@ -1,6 +1,6 @@
 # Remotion WAV 音乐可视化
 
-这个项目可以把 `.wav` 音乐渲染成竖屏 `9:16` 的 MP4 可视化视频，画面包含环形频谱、底部柱状频谱、标题信息和可选歌词。
+这个项目可以把 `.wav` 音乐渲染成竖屏 `9:16` 的 MP4 可视化视频，画面包含封面背景、环形频谱、底部柱状频谱、标题信息和可选歌词。
 
 ## 渲染
 
@@ -8,10 +8,10 @@
 npm run render:wav -- .\你的音乐.wav out\video.mp4 "歌曲标题" "作者名"
 ```
 
-添加歌词时，传入第 5 个参数：
+添加歌词和封面时，传入第 5、6 个参数：
 
 ```powershell
-npm run render:wav -- .\你的音乐.wav out\video.mp4 "歌曲标题" "作者名" .\lyrics\example.lrc
+npm run render:wav -- .\你的音乐.wav out\video.mp4 "歌曲标题" "作者名" .\lyrics\example.lrc .\cover.png
 ```
 
 歌词建议使用 `.lrc` 格式：
@@ -22,7 +22,7 @@ npm run render:wav -- .\你的音乐.wav out\video.mp4 "歌曲标题" "作者名
 [01:04.50]第三句歌词
 ```
 
-也支持普通 `.txt`，但普通文本没有精确时间轴，程序会每 4 秒显示一行。
+也支持普通 `.txt`。普通文本没有精确时间轴时，程序会按整首歌时长自动均匀分配歌词。
 
 ## 预览
 
